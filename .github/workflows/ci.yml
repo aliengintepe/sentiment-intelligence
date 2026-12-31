@@ -1,0 +1,34 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.5,<3"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: python scripts/build_notebook.py
+      - run: docker compose --profile tracking --profile training config
+  container-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start inference services
+        run: docker compose up -d --build --wait
+      - name: Verify fresh-clone API and dashboard
+        run: |
+          curl --fail --retry 10 --retry-connrefused http://127.0.0.1:8000/health
+          curl --fail http://127.0.0.1:8000/comparison
+          curl --fail http://127.0.0.1:8501/_stcore/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"texts":["Example"]}' http://127.0.0.1:8000/predict)" = 503
+      - if: always()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down

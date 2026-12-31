@@ -1,0 +1,14 @@
+.git
+.venv
+.deps
+__pycache__
+.pytest_cache
+.env
+.env.*
+.streamlit/secrets.toml
+data
+artifacts
+mlruns
+mlartifacts
+*.db
+logs

@@ -1,0 +1,4 @@
+# Lightweight CPU serving of already exported artifacts; does not install PyTorch.
+-r requirements.txt
+tokenizers>=0.20,<1
+onnxruntime>=1.20,<2

@@ -1,0 +1,60 @@
+services:
+  api:
+    build:
+      context: .
+      target: serving
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    environment:
+      ARTIFACT_DIR: /app/artifacts
+      SENTIMENT_THREADS: "2"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+  dashboard:
+    build:
+      context: .
+      target: serving
+    command: ["streamlit", "run", "dashboard.py", "--server.address=0.0.0.0", "--server.headless=true", "--browser.gatherUsageStats=false"]
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      API_URL: http://api:8000
+      NO_PROXY: api,localhost,127.0.0.1
+    depends_on:
+      api:
+        condition: service_healthy
+  mlflow:
+    profiles: ["tracking"]
+    build:
+      context: .
+      target: tracking
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--workers", "1", "--backend-store-uri", "sqlite:////tracking/mlflow.db", "--artifacts-destination", "/tracking/artifacts"]
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - tracking:/tracking
+    environment:
+      MLFLOW_SERVER_ALLOWED_HOSTS: mlflow,localhost,127.0.0.1
+  trainer:
+    profiles: ["training"]
+    build:
+      context: .
+      target: training
+    command: ["python", "-m", "sentiment.train", "--dataset-kind", "real", "--device", "cpu", "--tune", "--no-mlflow"]
+    volumes:
+      - ./data:/app/data:ro
+      - ./artifacts:/app/artifacts
+    environment:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      NO_PROXY: mlflow,localhost,127.0.0.1
+volumes:
+  tracking:
