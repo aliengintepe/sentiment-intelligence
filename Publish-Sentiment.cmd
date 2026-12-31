@@ -31,8 +31,8 @@ if errorlevel 1 (
     git commit -m "Release Sentiment Intelligence"
     if errorlevel 1 goto failed
 )
-git branch --show-current | findstr /x main >nul
-if errorlevel 1 (
+for /f "delims=" %%B in ('git branch --show-current') do set "BRANCH=%%B"
+if not "%BRANCH%"=="main" (
     echo Current branch is not main. Review it before publishing.
     goto failed
 )
